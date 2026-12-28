@@ -3,16 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <!-- 嚴格 CSP：禁止任何外部連線與非預期腳本執行 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none';" />
-  
-  <!-- iOS 加入主畫面 (Web App) 設定 -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="離線帳本" />
+  <meta name="apple-mobile-web-app-title" content="台股離線帳本" />
   <meta name="theme-color" content="#0d1117" />
-  
-  <title>離線帳本與筆記</title>
+  <title>台股離線記帳與筆記</title>
   <style>
     :root {
       --bg: #0d1117;
@@ -24,36 +20,25 @@
       --accent: #58a6ff;
       --green: #3fb950;
       --red: #f85149;
+      --yellow: #d29922;
       --radius: 14px;
     }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", sans-serif;
-      background-color: var(--bg);
+      background: var(--bg);
       color: var(--text);
       padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 84px);
       line-height: 1.5;
     }
-
     header {
       padding: 16px 0 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
-
-    header h1 {
-      margin: 0;
-      font-size: 20px;
-      font-weight: 700;
-    }
-
+    header h1 { margin: 0; font-size: 20px; font-weight: 700; }
     .badge-safe {
       font-size: 11px;
       padding: 4px 8px;
@@ -62,38 +47,25 @@
       color: var(--green);
       border: 1px solid rgba(63, 185, 80, 0.3);
     }
-
     .summary-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 10px;
       margin-bottom: 16px;
     }
-
     .summary-card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 12px 10px;
+      padding: 12px 8px;
       text-align: center;
     }
-
-    .summary-label {
-      font-size: 11px;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-
-    .summary-val {
-      font-size: 15px;
-      font-weight: 700;
-      word-break: break-all;
-    }
-
-    .val-in { color: var(--green); }
-    .val-out { color: var(--red); }
+    .summary-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .summary-val { font-size: 14px; font-weight: 700; word-break: break-all; }
+    .val-buy { color: var(--red); }
+    .val-sell { color: var(--green); }
+    .val-limit { color: var(--yellow); }
     .val-net { color: var(--accent); }
-
     .card {
       background: var(--card);
       border: 1px solid var(--border);
@@ -101,32 +73,15 @@
       padding: 14px;
       margin-bottom: 14px;
     }
-
-    .card h2 {
-      margin: 0 0 12px;
-      font-size: 15px;
-      font-weight: 600;
-    }
-
+    .card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
     .form-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
       margin-bottom: 10px;
     }
-
-    label {
-      display: block;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-
-    input, select, textarea, button {
-      font-family: inherit;
-      font-size: 15px;
-    }
-
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea, button { font-family: inherit; font-size: 15px; }
     input, select, textarea {
       width: 100%;
       background: var(--bg);
@@ -136,16 +91,18 @@
       padding: 10px 12px;
       outline: none;
     }
-
-    input:focus, select:focus, textarea:focus {
-      border-color: var(--accent);
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 76px; }
+    .preview-box {
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
     }
-
-    textarea {
-      resize: vertical;
-      min-height: 76px;
-    }
-
+    .preview-box strong { color: var(--text); }
     .btn {
       width: 100%;
       padding: 12px;
@@ -155,34 +112,12 @@
       cursor: pointer;
       background: var(--accent);
       color: #0d1117;
-      margin-top: 8px;
+      margin-top: 10px;
     }
-
-    .btn-secondary {
-      background: var(--card-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    .btn-danger {
-      background: rgba(248, 81, 73, 0.15);
-      color: var(--red);
-      border: 1px solid rgba(248, 81, 73, 0.3);
-    }
-
-    .btn-sm {
-      width: auto;
-      padding: 5px 10px;
-      font-size: 12px;
-      margin-top: 0;
-    }
-
-    .list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
+    .btn-secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(248, 81, 73, 0.15); color: var(--red); border: 1px solid rgba(248, 81, 73, 0.3); }
+    .btn-sm { width: auto; padding: 5px 10px; font-size: 12px; margin-top: 0; }
+    .list { display: flex; flex-direction: column; gap: 10px; }
     .item {
       background: var(--bg);
       border: 1px solid var(--border);
@@ -193,61 +128,29 @@
       align-items: flex-start;
       gap: 10px;
     }
-
-    .item-main {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .item-title {
-      font-size: 14px;
+    .item-main { flex: 1; min-width: 0; }
+    .item-title { font-size: 14px; font-weight: 600; word-break: break-word; }
+    .item-meta { font-size: 12px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+    .item-note-body { font-size: 13px; color: var(--text); margin-top: 6px; white-space: pre-wrap; word-break: break-word; }
+    .item-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .item-amount { font-size: 14px; font-weight: 700; }
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      margin-right: 6px;
       font-weight: 600;
-      word-break: break-word;
     }
-
-    .item-meta {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 2px;
-      word-break: break-word;
-    }
-
-    .item-note-body {
-      font-size: 13px;
-      color: var(--text);
-      margin-top: 6px;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-
-    .item-right {
-      text-align: right;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 6px;
-    }
-
-    .item-amount {
-      font-size: 15px;
-      font-weight: 700;
-    }
-
-    .empty {
-      text-align: center;
-      color: var(--muted);
-      font-size: 13px;
-      padding: 18px 0;
-    }
-
+    .tag-buy { background: rgba(248, 81, 73, 0.15); color: var(--red); }
+    .tag-sell { background: rgba(63, 185, 80, 0.15); color: var(--green); }
+    .tag-limit { background: rgba(210, 153, 34, 0.18); color: var(--yellow); }
+    .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 18px 0; }
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
-
     .tab-bar {
       position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
+      left: 0; right: 0; bottom: 0;
       background: rgba(22, 27, 34, 0.96);
       backdrop-filter: blur(12px);
       border-top: 1px solid var(--border);
@@ -256,7 +159,6 @@
       padding: 8px 12px calc(env(safe-area-inset-bottom) + 8px);
       gap: 8px;
     }
-
     .tab-btn {
       background: transparent;
       border: none;
@@ -267,84 +169,100 @@
       border-radius: 10px;
       cursor: pointer;
     }
-
-    .tab-btn.active {
-      background: var(--card-2);
-      color: var(--accent);
-    }
-
-    .status-msg {
-      font-size: 12px;
-      margin-top: 8px;
-      color: var(--green);
-      min-height: 18px;
-    }
-
+    .tab-btn.active { background: var(--card-2); color: var(--accent); }
+    .status-msg { font-size: 12px; margin-top: 8px; color: var(--green); min-height: 18px; }
     .status-msg.err { color: var(--red); }
-
     .hidden-input { display: none; }
   </style>
 </head>
 <body>
   <header>
-    <h1>離線帳本與筆記</h1>
-    <span class="badge-safe">純本機離線</span>
+    <h1>台股離線帳本</h1>
+    <span class="badge-safe">純本機無外連</span>
   </header>
 
-  <!-- 記帳分頁 -->
-  <section id="tab-ledger" class="tab-panel active">
+  <!-- 台股記帳分頁 -->
+  <section id="tab-trades" class="tab-panel active">
     <div class="summary-grid">
       <div class="summary-card">
-        <div class="summary-label">總收入</div>
-        <div class="summary-val val-in" id="sum-income">$0</div>
+        <div class="summary-label">已實現買入</div>
+        <div class="summary-val val-buy" id="sum-buy">$0</div>
       </div>
       <div class="summary-card">
-        <div class="summary-label">總支出</div>
-        <div class="summary-val val-out" id="sum-expense">$0</div>
+        <div class="summary-label">已實現賣出</div>
+        <div class="summary-val val-sell" id="sum-sell">$0</div>
       </div>
       <div class="summary-card">
-        <div class="summary-label">結餘</div>
+        <div class="summary-label">現金流淨額</div>
         <div class="summary-val val-net" id="sum-net">$0</div>
       </div>
     </div>
 
     <div class="card">
-      <h2>新增收支</h2>
-      <form id="ledger-form">
+      <h2>新增台股紀錄／掛限價</h2>
+      <form id="trade-form">
         <div class="form-row">
           <div>
-            <label for="tx-type">類型</label>
-            <select id="tx-type" required>
-              <option value="expense">支出</option>
-              <option value="income">收入</option>
+            <label for="tr-action">類型</label>
+            <select id="tr-action" required>
+              <option value="buy">買入成交</option>
+              <option value="sell">賣出成交</option>
+              <option value="limit_buy">掛限價買入（待成交）</option>
+              <option value="limit_sell">掛限價賣出（待成交）</option>
             </select>
           </div>
           <div>
-            <label for="tx-date">日期</label>
-            <input id="tx-date" type="date" required />
+            <label for="tr-date">日期</label>
+            <input id="tr-date" type="date" required />
           </div>
         </div>
         <div class="form-row">
           <div>
-            <label for="tx-category">分類</label>
-            <input id="tx-category" type="text" maxlength="20" placeholder="例如：餐飲、交通" required />
+            <label for="tr-symbol">股號／股名</label>
+            <input id="tr-symbol" type="text" maxlength="20" placeholder="例如：2330 或 0050" required />
           </div>
           <div>
-            <label for="tx-amount">金額</label>
-            <input id="tx-amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0" required />
+            <label for="tr-asset">稅率類別</label>
+            <select id="tr-asset" required>
+              <option value="stock">一般台股（證交稅 0.3%）</option>
+              <option value="etf">ETF（證交稅 0.1%）</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label for="tr-price">價格（成交／限價）</label>
+            <input id="tr-price" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="例如：1000" required />
+          </div>
+          <div>
+            <label for="tr-shares">股數（1張=1000）</label>
+            <input id="tr-shares" type="number" inputmode="numeric" min="1" step="1" placeholder="例如：1000" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label for="tr-discount">手續費折數（折）</label>
+            <input id="tr-discount" type="number" inputmode="decimal" min="0.1" max="10" step="0.05" value="6" required />
+          </div>
+          <div>
+            <label for="tr-stop">停損價（選填）</label>
+            <input id="tr-stop" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="例如：940" />
           </div>
         </div>
         <div>
-          <label for="tx-memo">備註（選填）</label>
-          <input id="tx-memo" type="text" maxlength="100" placeholder="簡短說明" />
+          <label for="tr-memo">備註／目標價（選填）</label>
+          <input id="tr-memo" type="text" maxlength="100" placeholder="例如：目標 1100，波段進場" />
         </div>
-        <button class="btn" type="submit">加入紀錄</button>
+        <div class="preview-box" id="calc-preview">
+          試算結果：輸入價格與股數後自動計算手續費、證交稅與總金額
+        </div>
+        <button class="btn" type="submit">加入台股紀錄</button>
       </form>
     </div>
 
     <div class="card">
-      <h2>紀錄明細</h2>
-      <div id="ledger-list" class="list"></div>
+      <h2>交易與限價明細</h2>
+      <div id="trade-list" class="list"></div>
     </div>
   </section>
 
@@ -355,7 +273,7 @@
       <form id="note-form">
         <div style="margin-bottom:10px;">
           <label for="note-title">標題</label>
-          <input id="note-title" type="text" maxlength="60" placeholder="例如：待辦事項、備忘" required />
+          <input id="note-title" type="text" maxlength="60" placeholder="例如：本週波段觀察" required />
         </div>
         <div>
           <label for="note-content">內容</label>
@@ -364,26 +282,24 @@
         <button class="btn" type="submit">儲存筆記</button>
       </form>
     </div>
-
     <div class="card">
       <h2>我的筆記</h2>
       <div id="note-list" class="list"></div>
     </div>
   </section>
 
-  <!-- 備份與資安分頁 -->
+  <!-- 備份分頁 -->
   <section id="tab-backup" class="tab-panel">
     <div class="card">
       <h2>JSON 匯出與匯入</h2>
       <p style="font-size:13px; color:var(--muted); margin-top:0;">
-        資料僅存於此裝置的 Safari 本機儲存空間。定期匯出 JSON 並自行壓縮加密保存，避免清除瀏覽紀錄時遺失。
+        資料僅存於此裝置的 Safari 本機儲存空間。匯出後請自行妥善保存，切勿上傳至公開 GitHub。
       </p>
       <button class="btn" id="btn-export" type="button">匯出 JSON 備份檔</button>
       <button class="btn btn-secondary" id="btn-import-trigger" type="button">從 JSON 檔案匯入</button>
       <input id="import-file" class="hidden-input" type="file" accept=".json,application/json" />
       <div id="backup-status" class="status-msg"></div>
     </div>
-
     <div class="card">
       <h2>清除資料</h2>
       <button class="btn btn-danger" id="btn-clear-all" type="button">清空所有本機資料</button>
@@ -391,7 +307,7 @@
   </section>
 
   <nav class="tab-bar">
-    <button class="tab-btn active" data-tab="ledger" type="button">記帳</button>
+    <button class="tab-btn active" data-tab="trades" type="button">台股</button>
     <button class="tab-btn" data-tab="notes" type="button">筆記</button>
     <button class="tab-btn" data-tab="backup" type="button">備份</button>
   </nav>
@@ -399,29 +315,54 @@
   <script>
     (() => {
       "use strict";
+      const STORAGE_KEY = "tw_stock_offline_v1";
+      const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+      const FEE_RATE = 0.001425;
 
-      const STORAGE_KEY = "secure_offline_app_v1";
-      const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 限制 2MB，避免惡意超大檔卡死瀏覽器
+      function emptyState() { return { version: 1, trades: [], notes: [] }; }
 
-      // 初始化狀態
-      function emptyState() {
-        return { version: 1, transactions: [], notes: [] };
+      function cryptoId() {
+        if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+        return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       }
 
-      // 驗證與清理單筆交易（防止惡意 JSON 匯入）
-      function sanitizeTx(raw) {
+      // 計算台股手續費、證交稅與實付/實收金額
+      function calcTrade(action, assetType, price, shares, discountFold) {
+        const gross = price * shares;
+        const discountRatio = Math.min(Math.max(Number(discountFold) || 10, 0.1), 10) / 10;
+        const rawFee = Math.floor(gross * FEE_RATE * discountRatio);
+        const fee = gross > 0 ? Math.max(1, rawFee) : 0; // 低消以 1 元估算（零股友善）
+        const isSell = action === "sell" || action === "limit_sell";
+        const taxRate = assetType === "etf" ? 0.001 : 0.003;
+        const tax = isSell ? Math.floor(gross * taxRate) : 0;
+        const net = isSell ? Math.round(gross - fee - tax) : Math.round(gross + fee);
+        return { gross: Math.round(gross), fee, tax, net };
+      }
+
+      function sanitizeTrade(raw) {
         if (!raw || typeof raw !== "object") return null;
-        const type = raw.type === "income" ? "income" : (raw.type === "expense" ? "expense" : null);
-        const amount = Number(raw.amount);
+        const validActions = ["buy", "sell", "limit_buy", "limit_sell"];
+        const action = validActions.includes(raw.action) ? raw.action : null;
+        const assetType = raw.assetType === "etf" ? "etf" : "stock";
         const date = typeof raw.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : null;
-        const category = typeof raw.category === "string" ? raw.category.trim().slice(0, 20) : "";
+        const symbol = typeof raw.symbol === "string" ? raw.symbol.trim().slice(0, 20) : "";
+        const price = Number(raw.price);
+        const shares = Math.floor(Number(raw.shares));
+        const discount = Number(raw.discount);
+        const stopPrice = raw.stopPrice !== "" && raw.stopPrice !== null && raw.stopPrice !== undefined ? Number(raw.stopPrice) : null;
         const memo = typeof raw.memo === "string" ? raw.memo.trim().slice(0, 100) : "";
         const id = typeof raw.id === "string" && raw.id.length <= 40 ? raw.id : cryptoId();
-        if (!type || !Number.isFinite(amount) || amount <= 0 || !date || !category) return null;
-        return { id, type, amount: Math.round(amount * 100) / 100, date, category, memo };
+        if (!action || !date || !symbol || !Number.isFinite(price) || price <= 0 || !Number.isFinite(shares) || shares <= 0) return null;
+        return {
+          id, action, assetType, date, symbol,
+          price: Math.round(price * 100) / 100,
+          shares,
+          discount: Number.isFinite(discount) && discount > 0 && discount <= 10 ? discount : 6,
+          stopPrice: stopPrice && Number.isFinite(stopPrice) && stopPrice > 0 ? Math.round(stopPrice * 100) / 100 : null,
+          memo
+        };
       }
 
-      // 驗證與清理單筆筆記
       function sanitizeNote(raw) {
         if (!raw || typeof raw !== "object") return null;
         const title = typeof raw.title === "string" ? raw.title.trim().slice(0, 60) : "";
@@ -432,31 +373,24 @@
         return { id, title, content, createdAt };
       }
 
-      function cryptoId() {
-        if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
-        return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-      }
-
       function loadState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return emptyState();
           const parsed = JSON.parse(raw);
-          const transactions = Array.isArray(parsed.transactions) ? parsed.transactions.map(sanitizeTx).filter(Boolean) : [];
-          const notes = Array.isArray(parsed.notes) ? parsed.notes.map(sanitizeNote).filter(Boolean) : [];
-          return { version: 1, transactions, notes };
+          return {
+            version: 1,
+            trades: Array.isArray(parsed.trades) ? parsed.trades.map(sanitizeTrade).filter(Boolean) : [],
+            notes: Array.isArray(parsed.notes) ? parsed.notes.map(sanitizeNote).filter(Boolean) : []
+          };
         } catch {
           return emptyState();
         }
       }
 
-      function saveState(nextState) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
-      }
-
+      function saveState(next) { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); }
       let state = loadState();
 
-      // DOM 工具：一律以 textContent 安全渲染文字，絕不使用 innerHTML
       function el(tag, className, text) {
         const node = document.createElement(tag);
         if (className) node.className = className;
@@ -464,49 +398,74 @@
         return node;
       }
 
-      function formatMoney(num) {
-        return "$" + Number(num || 0).toLocaleString("zh-Hant", { maximumFractionDigits: 2 });
+      function money(n) { return "$" + Number(n || 0).toLocaleString("zh-Hant"); }
+
+      function updatePreview() {
+        const price = Number(document.getElementById("tr-price").value);
+        const shares = Math.floor(Number(document.getElementById("tr-shares").value));
+        const action = document.getElementById("tr-action").value;
+        const assetType = document.getElementById("tr-asset").value;
+        const discount = Number(document.getElementById("tr-discount").value);
+        const box = document.getElementById("calc-preview");
+        if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(shares) || shares <= 0) {
+          box.textContent = "試算結果：輸入價格與股數後自動計算手續費、證交稅與總金額";
+          return;
+        }
+        const c = calcTrade(action, assetType, price, shares, discount);
+        const label = action.includes("sell") ? "預估實拿" : "預估總成本";
+        box.textContent = `成交金額 ${money(c.gross)} · 手續費 ${money(c.fee)} · 證交稅 ${money(c.tax)} · ${label} ${money(c.net)}`;
       }
 
-      function renderLedger() {
-        let income = 0;
-        let expense = 0;
-        state.transactions.forEach((tx) => {
-          if (tx.type === "income") income += tx.amount;
-          else expense += tx.amount;
+      function renderTrades() {
+        let totalBuy = 0, totalSell = 0;
+        state.trades.forEach((t) => {
+          const c = calcTrade(t.action, t.assetType, t.price, t.shares, t.discount);
+          if (t.action === "buy") totalBuy += c.net;
+          if (t.action === "sell") totalSell += c.net;
         });
+        document.getElementById("sum-buy").textContent = money(totalBuy);
+        document.getElementById("sum-sell").textContent = money(totalSell);
+        document.getElementById("sum-net").textContent = money(totalSell - totalBuy);
 
-        document.getElementById("sum-income").textContent = formatMoney(income);
-        document.getElementById("sum-expense").textContent = formatMoney(expense);
-        document.getElementById("sum-net").textContent = formatMoney(income - expense);
-
-        const list = document.getElementById("ledger-list");
+        const list = document.getElementById("trade-list");
         list.replaceChildren();
-
-        if (state.transactions.length === 0) {
-          list.appendChild(el("div", "empty", "目前還沒有任何記帳紀錄"));
+        if (state.trades.length === 0) {
+          list.appendChild(el("div", "empty", "目前還沒有台股紀錄"));
           return;
         }
 
-        const sorted = [...state.transactions].sort((a, b) => b.date.localeCompare(a.date));
-        sorted.forEach((tx) => {
+        const labelMap = {
+          buy: ["買入", "tag-buy"],
+          sell: ["賣出", "tag-sell"],
+          limit_buy: ["限價買", "tag-limit"],
+          limit_sell: ["限價賣", "tag-limit"]
+        };
+
+        [...state.trades].sort((a, b) => b.date.localeCompare(a.date)).forEach((t) => {
+          const c = calcTrade(t.action, t.assetType, t.price, t.shares, t.discount);
           const item = el("div", "item");
           const main = el("div", "item-main");
-          main.appendChild(el("div", "item-title", tx.category));
-          const metaText = tx.memo ? `${tx.date} · ${tx.memo}` : tx.date;
-          main.appendChild(el("div", "item-meta", metaText));
+          const titleLine = el("div", "item-title");
+          const [tagText, tagCls] = labelMap[t.action];
+          titleLine.appendChild(el("span", `tag ${tagCls}`, tagText));
+          titleLine.appendChild(document.createTextNode(`${t.symbol} · ${t.shares.toLocaleString()}股 @ ${t.price}`));
+          main.appendChild(titleLine);
+
+          const metaParts = [t.date, `費${c.fee}/稅${c.tax}`];
+          if (t.stopPrice) metaParts.push(`停損 ${t.stopPrice}`);
+          if (t.memo) metaParts.push(t.memo);
+          main.appendChild(el("div", "item-meta", metaParts.join(" · ")));
 
           const right = el("div", "item-right");
-          const sign = tx.type === "income" ? "+" : "-";
-          const amtClass = tx.type === "income" ? "item-amount val-in" : "item-amount val-out";
-          right.appendChild(el("div", amtClass, `${sign}${formatMoney(tx.amount)}`));
+          const amtCls = t.action.includes("sell") ? "item-amount val-sell" : (t.action.includes("limit") ? "item-amount val-limit" : "item-amount val-buy");
+          right.appendChild(el("div", amtCls, money(c.net)));
 
           const delBtn = el("button", "btn btn-danger btn-sm", "刪除");
           delBtn.type = "button";
           delBtn.addEventListener("click", () => {
-            state.transactions = state.transactions.filter((t) => t.id !== tx.id);
+            state.trades = state.trades.filter((x) => x.id !== t.id);
             saveState(state);
-            renderLedger();
+            renderTrades();
           });
           right.appendChild(delBtn);
 
@@ -519,100 +478,102 @@
       function renderNotes() {
         const list = document.getElementById("note-list");
         list.replaceChildren();
-
         if (state.notes.length === 0) {
-          list.appendChild(el("div", "empty", "目前還沒有任何筆記"));
+          list.appendChild(el("div", "empty", "目前還沒有筆記"));
           return;
         }
-
-        state.notes.forEach((note) => {
+        state.notes.forEach((n) => {
           const item = el("div", "item");
           const main = el("div", "item-main");
-          main.appendChild(el("div", "item-title", note.title));
-          main.appendChild(el("div", "item-meta", note.createdAt));
-          main.appendChild(el("div", "item-note-body", note.content));
-
+          main.appendChild(el("div", "item-title", n.title));
+          main.appendChild(el("div", "item-meta", n.createdAt));
+          main.appendChild(el("div", "item-note-body", n.content));
           const delBtn = el("button", "btn btn-danger btn-sm", "刪除");
           delBtn.type = "button";
           delBtn.addEventListener("click", () => {
-            state.notes = state.notes.filter((n) => n.id !== note.id);
+            state.notes = state.notes.filter((x) => x.id !== n.id);
             saveState(state);
             renderNotes();
           });
-
           item.appendChild(main);
           item.appendChild(delBtn);
           list.appendChild(item);
         });
       }
 
-      function setBackupStatus(msg, isError = false) {
+      function setBackupStatus(msg, isErr = false) {
         const box = document.getElementById("backup-status");
         box.textContent = msg;
-        box.className = isError ? "status-msg err" : "status-msg";
+        box.className = isErr ? "status-msg err" : "status-msg";
       }
 
-      // 預設填入今天日期
-      document.getElementById("tx-date").value = new Date().toISOString().slice(0, 10);
-
-      // 新增記帳
-      document.getElementById("ledger-form").addEventListener("submit", (e) => {
-        e.preventDefault();
-        const tx = sanitizeTx({
-          id: cryptoId(),
-          type: document.getElementById("tx-type").value,
-          date: document.getElementById("tx-date").value,
-          category: document.getElementById("tx-category").value,
-          amount: document.getElementById("tx-amount").value,
-          memo: document.getElementById("tx-memo").value
-        });
-        if (!tx) return;
-        state.transactions.unshift(tx);
-        saveState(state);
-        renderLedger();
-        document.getElementById("tx-amount").value = "";
-        document.getElementById("tx-memo").value = "";
+      document.getElementById("tr-date").value = new Date().toISOString().slice(0, 10);
+      ["tr-action", "tr-asset", "tr-price", "tr-shares", "tr-discount"].forEach((id) => {
+        document.getElementById(id).addEventListener("input", updatePreview);
+        document.getElementById(id).addEventListener("change", updatePreview);
       });
 
-      // 新增筆記
+      document.getElementById("trade-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const t = sanitizeTrade({
+          id: cryptoId(),
+          action: document.getElementById("tr-action").value,
+          date: document.getElementById("tr-date").value,
+          symbol: document.getElementById("tr-symbol").value,
+          assetType: document.getElementById("tr-asset").value,
+          price: document.getElementById("tr-price").value,
+          shares: document.getElementById("tr-shares").value,
+          discount: document.getElementById("tr-discount").value,
+          stopPrice: document.getElementById("tr-stop").value,
+          memo: document.getElementById("tr-memo").value
+        });
+        if (!t) return;
+        state.trades.unshift(t);
+        saveState(state);
+        renderTrades();
+        document.getElementById("tr-price").value = "";
+        document.getElementById("tr-shares").value = "";
+        document.getElementById("tr-stop").value = "";
+        document.getElementById("tr-memo").value = "";
+        updatePreview();
+      });
+
       document.getElementById("note-form").addEventListener("submit", (e) => {
         e.preventDefault();
-        const note = sanitizeNote({
+        const n = sanitizeNote({
           id: cryptoId(),
           title: document.getElementById("note-title").value,
           content: document.getElementById("note-content").value,
           createdAt: new Date().toLocaleString("zh-Hant", { hour12: false }).slice(0, 16)
         });
-        if (!note) return;
-        state.notes.unshift(note);
+        if (!n) return;
+        state.notes.unshift(n);
         saveState(state);
         renderNotes();
         document.getElementById("note-title").value = "";
         document.getElementById("note-content").value = "";
       });
 
-      // 匯出 JSON
       document.getElementById("btn-export").addEventListener("click", () => {
         const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `offline-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `tw-stock-backup-${new Date().toISOString().slice(0, 10)}.json`;
         document.body.appendChild(a);
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
-        setBackupStatus("已產生並下載 JSON 備份檔。");
+        setBackupStatus("已匯出 JSON 備份檔。");
       });
 
-      // 匯入 JSON
       const fileInput = document.getElementById("import-file");
       document.getElementById("btn-import-trigger").addEventListener("click", () => fileInput.click());
       fileInput.addEventListener("change", (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         if (file.size > MAX_IMPORT_BYTES) {
-          setBackupStatus("檔案過大（上限 2MB），已拒絕匯入。", true);
+          setBackupStatus("檔案超過 2MB，已拒絕匯入。", true);
           fileInput.value = "";
           return;
         }
@@ -620,19 +581,19 @@
         reader.onload = () => {
           try {
             const parsed = JSON.parse(String(reader.result));
-            const transactions = Array.isArray(parsed.transactions) ? parsed.transactions.map(sanitizeTx).filter(Boolean) : null;
+            const trades = Array.isArray(parsed.trades) ? parsed.trades.map(sanitizeTrade).filter(Boolean) : null;
             const notes = Array.isArray(parsed.notes) ? parsed.notes.map(sanitizeNote).filter(Boolean) : null;
-            if (!transactions || !notes) {
+            if (!trades || !notes) {
               setBackupStatus("JSON 格式不符，已中止匯入。", true);
               return;
             }
-            state = { version: 1, transactions, notes };
+            state = { version: 1, trades, notes };
             saveState(state);
-            renderLedger();
+            renderTrades();
             renderNotes();
-            setBackupStatus(`匯入成功：${transactions.length} 筆記帳、${notes.length} 筆筆記。`);
+            setBackupStatus(`匯入成功：${trades.length} 筆台股、${notes.length} 筆筆記。`);
           } catch {
-            setBackupStatus("無法解析 JSON 檔案，請確認檔案是否毀損。", true);
+            setBackupStatus("無法解析 JSON 檔案。", true);
           } finally {
             fileInput.value = "";
           }
@@ -640,17 +601,15 @@
         reader.readAsText(file);
       });
 
-      // 清空資料
       document.getElementById("btn-clear-all").addEventListener("click", () => {
-        if (!confirm("確定要清空所有本機記帳與筆記資料嗎？此動作無法復原。")) return;
+        if (!confirm("確定要清空所有本機台股紀錄與筆記嗎？")) return;
         state = emptyState();
         saveState(state);
-        renderLedger();
+        renderTrades();
         renderNotes();
         setBackupStatus("已清空所有本機資料。");
       });
 
-      // 分頁切換
       document.querySelectorAll(".tab-btn").forEach((btn) => {
         btn.addEventListener("click", () => {
           const target = btn.getAttribute("data-tab");
@@ -661,7 +620,7 @@
         });
       });
 
-      renderLedger();
+      renderTrades();
       renderNotes();
     })();
   </script>
