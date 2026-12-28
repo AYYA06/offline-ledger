@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="台股離線帳本" />
   <meta name="theme-color" content="#0d1117" />
-  <title>台股離線記帳與筆記</title>
+  <title>台股離線記帳與持股</title>
   <style>
     :root {
       --bg: #0d1117;
@@ -51,7 +51,7 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 10px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
     .summary-card {
       background: var(--card);
@@ -73,7 +73,15 @@
       padding: 14px;
       margin-bottom: 14px;
     }
-    .card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+    .card h2 { margin: 0; font-size: 15px; font-weight: 600; }
+    .sub-hint { font-size: 11px; color: var(--muted); }
     .form-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -102,7 +110,6 @@
       color: var(--muted);
       margin-top: 8px;
     }
-    .preview-box strong { color: var(--text); }
     .btn {
       width: 100%;
       padding: 12px;
@@ -128,11 +135,12 @@
       align-items: flex-start;
       gap: 10px;
     }
+    .item-alert { border-color: rgba(248, 81, 73, 0.65); }
     .item-main { flex: 1; min-width: 0; }
     .item-title { font-size: 14px; font-weight: 600; word-break: break-word; }
-    .item-meta { font-size: 12px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+    .item-meta { font-size: 12px; color: var(--muted); margin-top: 3px; word-break: break-word; }
     .item-note-body { font-size: 13px; color: var(--text); margin-top: 6px; white-space: pre-wrap; word-break: break-word; }
-    .item-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+    .item-right { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
     .item-amount { font-size: 14px; font-weight: 700; }
     .tag {
       display: inline-block;
@@ -145,7 +153,19 @@
     .tag-buy { background: rgba(248, 81, 73, 0.15); color: var(--red); }
     .tag-sell { background: rgba(63, 185, 80, 0.15); color: var(--green); }
     .tag-limit { background: rgba(210, 153, 34, 0.18); color: var(--yellow); }
-    .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 18px 0; }
+    .tag-alert { background: rgba(248, 81, 73, 0.22); color: var(--red); margin-left: 6px; margin-right: 0; }
+    .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 16px 0; }
+    .code-sample {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      white-space: pre-wrap;
+      word-break: break-all;
+      margin-top: 8px;
+    }
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
     .tab-bar {
@@ -181,21 +201,29 @@
     <span class="badge-safe">純本機無外連</span>
   </header>
 
-  <!-- 台股記帳分頁 -->
+  <!-- 台股持股與記帳分頁 -->
   <section id="tab-trades" class="tab-panel active">
     <div class="summary-grid">
       <div class="summary-card">
-        <div class="summary-label">已實現買入</div>
-        <div class="summary-val val-buy" id="sum-buy">$0</div>
+        <div class="summary-label">庫存市值</div>
+        <div class="summary-val val-net" id="sum-mv">$0</div>
       </div>
       <div class="summary-card">
-        <div class="summary-label">已實現賣出</div>
-        <div class="summary-val val-sell" id="sum-sell">$0</div>
+        <div class="summary-label">浮動損益</div>
+        <div class="summary-val" id="sum-floating">$0</div>
       </div>
       <div class="summary-card">
-        <div class="summary-label">現金流淨額</div>
-        <div class="summary-val val-net" id="sum-net">$0</div>
+        <div class="summary-label">已實現損益</div>
+        <div class="summary-val" id="sum-realized">$0</div>
       </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>持股總覽（均價 / 市值）</h2>
+        <span class="sub-hint" id="price-sync-hint">尚未匯入現價</span>
+      </div>
+      <div id="holdings-list" class="list"></div>
     </div>
 
     <div class="card">
@@ -288,20 +316,33 @@
     </div>
   </section>
 
-  <!-- 備份分頁 -->
+  <!-- 股價與備份分頁 -->
   <section id="tab-backup" class="tab-panel">
     <div class="card">
-      <h2>JSON 匯出與匯入</h2>
+      <h2>匯入股價清單（JSON / CSV）</h2>
       <p style="font-size:13px; color:var(--muted); margin-top:0;">
-        資料僅存於此裝置的 Safari 本機儲存空間。匯出後請自行妥善保存，切勿上傳至公開 GitHub。
+        維持純離線不外連。匯入本機股價檔後，系統會自動重算持股均價、市值與浮動損益。
       </p>
-      <button class="btn" id="btn-export" type="button">匯出 JSON 備份檔</button>
-      <button class="btn btn-secondary" id="btn-import-trigger" type="button">從 JSON 檔案匯入</button>
+      <button class="btn" id="btn-import-prices" type="button">匯入股價 JSON / CSV</button>
+      <input id="price-file" class="hidden-input" type="file" accept=".json,.csv,application/json,text/csv" />
+      <div id="price-status" class="status-msg"></div>
+      <div class="code-sample">JSON 範例：{"2330": 1080, "0050": 195.5}
+CSV 範例：symbol,price
+2330,1080
+0050,195.5</div>
+    </div>
+
+    <div class="card">
+      <h2>帳本 JSON 匯出與匯入</h2>
+      <button class="btn" id="btn-export" type="button">匯出完整 JSON 備份檔</button>
+      <button class="btn btn-secondary" id="btn-import-trigger" type="button">從 JSON 檔案匯入備份</button>
       <input id="import-file" class="hidden-input" type="file" accept=".json,application/json" />
       <div id="backup-status" class="status-msg"></div>
     </div>
+
     <div class="card">
       <h2>清除資料</h2>
+      <button class="btn btn-danger" id="btn-clear-prices" type="button">僅清除已匯入股價</button>
       <button class="btn btn-danger" id="btn-clear-all" type="button">清空所有本機資料</button>
     </div>
   </section>
@@ -309,29 +350,33 @@
   <nav class="tab-bar">
     <button class="tab-btn active" data-tab="trades" type="button">台股</button>
     <button class="tab-btn" data-tab="notes" type="button">筆記</button>
-    <button class="tab-btn" data-tab="backup" type="button">備份</button>
+    <button class="tab-btn" data-tab="backup" type="button">股價/備份</button>
   </nav>
 
   <script>
     (() => {
       "use strict";
-      const STORAGE_KEY = "tw_stock_offline_v1";
+      const STORAGE_KEY = "tw_stock_offline_v2";
+      const LEGACY_STORAGE_KEY = "tw_stock_offline_v1";
       const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
       const FEE_RATE = 0.001425;
 
-      function emptyState() { return { version: 1, trades: [], notes: [] }; }
+      function emptyState() { return { version: 2, trades: [], notes: [], prices: {} }; }
 
       function cryptoId() {
         if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
         return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
       }
 
-      // 計算台股手續費、證交稅與實付/實收金額
+      function normalizeSymbol(sym) {
+        return String(sym || "").trim().toUpperCase().slice(0, 20);
+      }
+
       function calcTrade(action, assetType, price, shares, discountFold) {
         const gross = price * shares;
         const discountRatio = Math.min(Math.max(Number(discountFold) || 10, 0.1), 10) / 10;
         const rawFee = Math.floor(gross * FEE_RATE * discountRatio);
-        const fee = gross > 0 ? Math.max(1, rawFee) : 0; // 低消以 1 元估算（零股友善）
+        const fee = gross > 0 ? Math.max(1, rawFee) : 0;
         const isSell = action === "sell" || action === "limit_sell";
         const taxRate = assetType === "etf" ? 0.001 : 0.003;
         const tax = isSell ? Math.floor(gross * taxRate) : 0;
@@ -345,7 +390,7 @@
         const action = validActions.includes(raw.action) ? raw.action : null;
         const assetType = raw.assetType === "etf" ? "etf" : "stock";
         const date = typeof raw.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : null;
-        const symbol = typeof raw.symbol === "string" ? raw.symbol.trim().slice(0, 20) : "";
+        const symbol = normalizeSymbol(raw.symbol);
         const price = Number(raw.price);
         const shares = Math.floor(Number(raw.shares));
         const discount = Number(raw.discount);
@@ -373,15 +418,62 @@
         return { id, title, content, createdAt };
       }
 
+      function sanitizePrices(raw) {
+        const out = {};
+        if (!raw || typeof raw !== "object") return out;
+        const nowStr = new Date().toLocaleString("zh-Hant", { hour12: false }).slice(0, 16);
+
+        const pushEntry = (sym, val, updatedAt) => {
+          const key = normalizeSymbol(sym);
+          const price = Number(val);
+          if (!key || !Number.isFinite(price) || price <= 0) return;
+          out[key] = {
+            price: Math.round(price * 100) / 100,
+            updatedAt: typeof updatedAt === "string" && updatedAt.trim() ? updatedAt.trim().slice(0, 25) : nowStr
+          };
+        };
+
+        if (Array.isArray(raw)) {
+          raw.forEach((row) => {
+            if (row && typeof row === "object") pushEntry(row.symbol ?? row.code ?? row.ticker, row.price ?? row.close, row.updatedAt);
+          });
+          return out;
+        }
+
+        Object.entries(raw).forEach(([k, v]) => {
+          if (v && typeof v === "object") pushEntry(k, v.price ?? v.close, v.updatedAt);
+          else pushEntry(k, v, nowStr);
+        });
+        return out;
+      }
+
+      function parsePriceCsv(text) {
+        const clean = text.replace(/^\uFEFF/, "");
+        const lines = clean.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const map = {};
+        const nowStr = new Date().toLocaleString("zh-Hant", { hour12: false }).slice(0, 16);
+        lines.forEach((line, idx) => {
+          const parts = line.split(/[,\t;]/).map((s) => s.replace(/^["']|["']$/g, "").trim());
+          if (parts.length < 2) return;
+          const sym = normalizeSymbol(parts[0]);
+          const price = Number(parts[1]);
+          if (idx === 0 && (!Number.isFinite(price) || sym === "SYMBOL" || sym === "股號")) return;
+          if (!sym || !Number.isFinite(price) || price <= 0) return;
+          map[sym] = { price: Math.round(price * 100) / 100, updatedAt: nowStr };
+        });
+        return map;
+      }
+
       function loadState() {
         try {
-          const raw = localStorage.getItem(STORAGE_KEY);
+          const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
           if (!raw) return emptyState();
           const parsed = JSON.parse(raw);
           return {
-            version: 1,
+            version: 2,
             trades: Array.isArray(parsed.trades) ? parsed.trades.map(sanitizeTrade).filter(Boolean) : [],
-            notes: Array.isArray(parsed.notes) ? parsed.notes.map(sanitizeNote).filter(Boolean) : []
+            notes: Array.isArray(parsed.notes) ? parsed.notes.map(sanitizeNote).filter(Boolean) : [],
+            prices: sanitizePrices(parsed.prices)
           };
         } catch {
           return emptyState();
@@ -400,6 +492,99 @@
 
       function money(n) { return "$" + Number(n || 0).toLocaleString("zh-Hant"); }
 
+      function signedMoney(n) {
+        const v = Number(n || 0);
+        return (v >= 0 ? "+" : "-") + money(Math.abs(v));
+      }
+
+      // 以移動平均成本計算持股、均價與已實現損益
+      function computePortfolio() {
+        const executed = [...state.trades]
+          .filter((t) => t.action === "buy" || t.action === "sell")
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        const posMap = new Map();
+        let realizedPnl = 0;
+
+        executed.forEach((t) => {
+          const c = calcTrade(t.action, t.assetType, t.price, t.shares, t.discount);
+          const cur = posMap.get(t.symbol) || {
+            symbol: t.symbol,
+            shares: 0,
+            costBasis: 0,
+            stopPrice: null
+          };
+          if (t.stopPrice) cur.stopPrice = t.stopPrice;
+
+          if (t.action === "buy") {
+            cur.shares += t.shares;
+            cur.costBasis += c.net;
+          } else if (t.action === "sell") {
+            const avgCost = cur.shares > 0 ? cur.costBasis / cur.shares : t.price;
+            const sellShares = Math.min(cur.shares, t.shares);
+            const allocatedCost = avgCost * sellShares;
+            const ratio = t.shares > 0 ? sellShares / t.shares : 1;
+            realizedPnl += Math.round(c.net * ratio - allocatedCost);
+            cur.shares -= sellShares;
+            cur.costBasis = Math.max(0, cur.costBasis - allocatedCost);
+          }
+
+          if (cur.shares <= 0) {
+            cur.shares = 0;
+            cur.costBasis = 0;
+          }
+          posMap.set(t.symbol, cur);
+        });
+
+        const holdings = [];
+        let totalMarketValue = 0;
+        let totalCostBasis = 0;
+        let totalFloatingPnl = 0;
+        let hasAnyPrice = false;
+
+        posMap.forEach((p) => {
+          if (p.shares <= 0) return;
+          const avgCost = p.costBasis / p.shares;
+          const pInfo = state.prices[p.symbol];
+          const lastPrice = pInfo ? pInfo.price : null;
+          const marketValue = lastPrice !== null ? Math.round(lastPrice * p.shares) : null;
+          const floatingPnl = marketValue !== null ? Math.round(marketValue - p.costBasis) : null;
+          const floatingPct = floatingPnl !== null && p.costBasis > 0 ? (floatingPnl / p.costBasis) * 100 : null;
+          const belowStop = lastPrice !== null && p.stopPrice !== null && lastPrice <= p.stopPrice;
+
+          if (marketValue !== null) {
+            hasAnyPrice = true;
+            totalMarketValue += marketValue;
+            totalCostBasis += p.costBasis;
+            totalFloatingPnl += floatingPnl;
+          }
+
+          holdings.push({
+            symbol: p.symbol,
+            shares: p.shares,
+            avgCost,
+            costBasis: Math.round(p.costBasis),
+            lastPrice,
+            updatedAt: pInfo ? pInfo.updatedAt : "",
+            marketValue,
+            floatingPnl,
+            floatingPct,
+            stopPrice: p.stopPrice,
+            belowStop
+          });
+        });
+
+        const totalFloatingPct = totalCostBasis > 0 ? (totalFloatingPnl / totalCostBasis) * 100 : 0;
+        return {
+          holdings,
+          totalMarketValue,
+          totalFloatingPnl,
+          totalFloatingPct,
+          hasAnyPrice,
+          realizedPnl: Math.round(realizedPnl)
+        };
+      }
+
       function updatePreview() {
         const price = Number(document.getElementById("tr-price").value);
         const shares = Math.floor(Number(document.getElementById("tr-shares").value));
@@ -417,15 +602,58 @@
       }
 
       function renderTrades() {
-        let totalBuy = 0, totalSell = 0;
-        state.trades.forEach((t) => {
-          const c = calcTrade(t.action, t.assetType, t.price, t.shares, t.discount);
-          if (t.action === "buy") totalBuy += c.net;
-          if (t.action === "sell") totalSell += c.net;
-        });
-        document.getElementById("sum-buy").textContent = money(totalBuy);
-        document.getElementById("sum-sell").textContent = money(totalSell);
-        document.getElementById("sum-net").textContent = money(totalSell - totalBuy);
+        const pf = computePortfolio();
+
+        document.getElementById("sum-mv").textContent = money(pf.totalMarketValue);
+
+        const floatEl = document.getElementById("sum-floating");
+        floatEl.textContent = pf.hasAnyPrice
+          ? `${signedMoney(pf.totalFloatingPnl)} (${pf.totalFloatingPct >= 0 ? "+" : ""}${pf.totalFloatingPct.toFixed(2)}%)`
+          : "待匯入現價";
+        floatEl.className = "summary-val " + (!pf.hasAnyPrice ? "val-limit" : (pf.totalFloatingPnl >= 0 ? "val-sell" : "val-buy"));
+
+        const realEl = document.getElementById("sum-realized");
+        realEl.textContent = signedMoney(pf.realizedPnl);
+        realEl.className = "summary-val " + (pf.realizedPnl >= 0 ? "val-sell" : "val-buy");
+
+        const priceCount = Object.keys(state.prices).length;
+        document.getElementById("price-sync-hint").textContent = priceCount > 0 ? `已載入 ${priceCount} 檔現價` : "尚未匯入現價";
+
+        const holdList = document.getElementById("holdings-list");
+        holdList.replaceChildren();
+        if (pf.holdings.length === 0) {
+          holdList.appendChild(el("div", "empty", "目前沒有未平倉持股"));
+        } else {
+          pf.holdings.forEach((h) => {
+            const item = el("div", h.belowStop ? "item item-alert" : "item");
+            const main = el("div", "item-main");
+            const title = el("div", "item-title");
+            title.appendChild(document.createTextNode(`${h.symbol} · ${h.shares.toLocaleString()}股`));
+            if (h.belowStop) title.appendChild(el("span", "tag tag-alert", "觸及停損"));
+            main.appendChild(title);
+
+            const parts = [`均價 ${h.avgCost.toFixed(2)}`];
+            if (h.lastPrice !== null) parts.push(`現價 ${h.lastPrice}`);
+            if (h.stopPrice !== null) parts.push(`停損 ${h.stopPrice}`);
+            if (h.updatedAt) parts.push(`更新 ${h.updatedAt}`);
+            main.appendChild(el("div", "item-meta", parts.join(" · ")));
+
+            const right = el("div", "item-right");
+            if (h.marketValue !== null) {
+              right.appendChild(el("div", "item-amount val-net", `市值 ${money(h.marketValue)}`));
+              const pnlCls = h.floatingPnl >= 0 ? "item-meta val-sell" : "item-meta val-buy";
+              const pctStr = h.floatingPct !== null ? ` (${h.floatingPct >= 0 ? "+" : ""}${h.floatingPct.toFixed(2)}%)` : "";
+              right.appendChild(el("div", pnlCls, `浮動 ${signedMoney(h.floatingPnl)}${pctStr}`));
+            } else {
+              right.appendChild(el("div", "item-amount val-limit", "無現價"));
+              right.appendChild(el("div", "item-meta", `成本 ${money(h.costBasis)}`));
+            }
+
+            item.appendChild(main);
+            item.appendChild(right);
+            holdList.appendChild(item);
+          });
+        }
 
         const list = document.getElementById("trade-list");
         list.replaceChildren();
@@ -501,8 +729,8 @@
         });
       }
 
-      function setBackupStatus(msg, isErr = false) {
-        const box = document.getElementById("backup-status");
+      function setStatus(id, msg, isErr = false) {
+        const box = document.getElementById(id);
         box.textContent = msg;
         box.className = isErr ? "status-msg err" : "status-msg";
       }
@@ -554,6 +782,47 @@
         document.getElementById("note-content").value = "";
       });
 
+      // 匯入股價 JSON / CSV
+      const priceInput = document.getElementById("price-file");
+      document.getElementById("btn-import-prices").addEventListener("click", () => priceInput.click());
+      priceInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (file.size > MAX_IMPORT_BYTES) {
+          setStatus("price-status", "股價檔超過 2MB，已拒絕匯入。", true);
+          priceInput.value = "";
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const rawText = String(reader.result);
+            let parsedMap = {};
+            if (file.name.toLowerCase().endsWith(".csv")) {
+              parsedMap = parsePriceCsv(rawText);
+            } else {
+              const json = JSON.parse(rawText);
+              parsedMap = sanitizePrices(json.prices && typeof json.prices === "object" ? json.prices : json);
+            }
+            const keys = Object.keys(parsedMap);
+            if (keys.length === 0) {
+              setStatus("price-status", "未找到有效的股號與價格欄位。", true);
+              return;
+            }
+            state.prices = { ...state.prices, ...parsedMap };
+            saveState(state);
+            renderTrades();
+            setStatus("price-status", `已更新 ${keys.length} 檔股價（${keys.slice(0, 5).join(", ")}${keys.length > 5 ? "..." : ""}）。`);
+          } catch {
+            setStatus("price-status", "股價檔格式無法解析，請確認 JSON 或 CSV。", true);
+          } finally {
+            priceInput.value = "";
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // 匯出完整 JSON 備份
       document.getElementById("btn-export").addEventListener("click", () => {
         const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
@@ -564,16 +833,17 @@
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
-        setBackupStatus("已匯出 JSON 備份檔。");
+        setStatus("backup-status", "已匯出完整 JSON 備份檔。");
       });
 
+      // 匯入完整 JSON 備份
       const fileInput = document.getElementById("import-file");
       document.getElementById("btn-import-trigger").addEventListener("click", () => fileInput.click());
       fileInput.addEventListener("change", (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         if (file.size > MAX_IMPORT_BYTES) {
-          setBackupStatus("檔案超過 2MB，已拒絕匯入。", true);
+          setStatus("backup-status", "檔案超過 2MB，已拒絕匯入。", true);
           fileInput.value = "";
           return;
         }
@@ -584,16 +854,17 @@
             const trades = Array.isArray(parsed.trades) ? parsed.trades.map(sanitizeTrade).filter(Boolean) : null;
             const notes = Array.isArray(parsed.notes) ? parsed.notes.map(sanitizeNote).filter(Boolean) : null;
             if (!trades || !notes) {
-              setBackupStatus("JSON 格式不符，已中止匯入。", true);
+              setStatus("backup-status", "JSON 備份格式不符，已中止匯入。", true);
               return;
             }
-            state = { version: 1, trades, notes };
+            const prices = sanitizePrices(parsed.prices);
+            state = { version: 2, trades, notes, prices };
             saveState(state);
             renderTrades();
             renderNotes();
-            setBackupStatus(`匯入成功：${trades.length} 筆台股、${notes.length} 筆筆記。`);
+            setStatus("backup-status", `匯入成功：${trades.length} 筆交易、${notes.length} 筆筆記、${Object.keys(prices).length} 檔現價。`);
           } catch {
-            setBackupStatus("無法解析 JSON 檔案。", true);
+            setStatus("backup-status", "無法解析 JSON 檔案。", true);
           } finally {
             fileInput.value = "";
           }
@@ -601,13 +872,21 @@
         reader.readAsText(file);
       });
 
+      document.getElementById("btn-clear-prices").addEventListener("click", () => {
+        if (!confirm("確定要清除已匯入的股價清單嗎？")) return;
+        state.prices = {};
+        saveState(state);
+        renderTrades();
+        setStatus("price-status", "已清除股價清單。");
+      });
+
       document.getElementById("btn-clear-all").addEventListener("click", () => {
-        if (!confirm("確定要清空所有本機台股紀錄與筆記嗎？")) return;
+        if (!confirm("確定要清空所有本機交易、筆記與股價資料嗎？")) return;
         state = emptyState();
         saveState(state);
         renderTrades();
         renderNotes();
-        setBackupStatus("已清空所有本機資料。");
+        setStatus("backup-status", "已清空所有本機資料。");
       });
 
       document.querySelectorAll(".tab-btn").forEach((btn) => {
