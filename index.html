@@ -201,6 +201,14 @@
 
     <div class="card">
       <div class="card-head">
+        <h2>策略推薦股票</h2>
+        <span class="sub-hint" id="rec-sync-hint">0 檔推薦</span>
+      </div>
+      <div id="rec-list" class="list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
         <h2>最新觸發訊號</h2>
         <span class="sub-hint" id="signal-sync-hint">尚未同步</span>
       </div>
@@ -351,7 +359,9 @@
       const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
       const FEE_RATE = 0.001425;
 
-      function emptyState() { return { version: 2, trades: [], notes: [], prices: {}, signals: [], signalsUpdatedAt: "" }; }
+      function emptyState() {
+        return { version: 2, trades: [], notes: [], prices: {}, signals: [], recommendations: [], signalsUpdatedAt: "" };
+      }
 
       function cryptoId() {
         if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
@@ -429,9 +439,29 @@
           const side = s.side === "sell" ? "sell" : "buy";
           const price = Number(s.price);
           const date = typeof s.date === "string" ? s.date.slice(0, 20) : "";
-          const reason = typeof s.reason === "string" ? s.reason.trim().slice(0, 80) : "";
+          const reason = typeof s.reason === "string" ? s.reason.trim().slice(0, 100) : "";
           if (!symbol || !Number.isFinite(price) || price <= 0) return null;
           return { symbol, side, price: Math.round(price * 100) / 100, date, reason };
+        }).filter(Boolean);
+      }
+
+      function sanitizeRecommendations(raw) {
+        if (!Array.isArray(raw)) return [];
+        return raw.slice(0, 50).map((r) => {
+          if (!r || typeof r !== "object") return null;
+          const symbol = normalizeSymbol(r.symbol);
+          const side = r.side === "sell" ? "sell" : "buy";
+          const price = Number(r.price);
+          const score = Number(r.score);
+          const date = typeof r.date === "string" ? r.date.slice(0, 20) : "";
+          const reason = typeof r.reason === "string" ? r.reason.trim().slice(0, 100) : "";
+          if (!symbol || !Number.isFinite(price) || price <= 0) return null;
+          return {
+            symbol, side,
+            price: Math.round(price * 100) / 100,
+            score: Number.isFinite(score) ? Math.round(score) : null,
+            date, reason
+          };
         }).filter(Boolean);
       }
 
@@ -440,12 +470,17 @@
           const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
           if (!raw) return emptyState();
           const parsed = JSON.parse(raw);
+          const signals = sanitizeSignals(parsed.signals);
+          const recs = Array.isArray(parsed.recommendations) && parsed.recommendations.length > 0
+            ? sanitizeRecommendations(parsed.recommendations)
+            : sanitizeRecommendations(signals);
           return {
             version: 2,
             trades: Array.isArray(parsed.trades) ? parsed.trades.map(sanitizeTrade).filter(Boolean) : [],
             notes: Array.isArray(parsed.notes) ? parsed.notes.map(sanitizeNote).filter(Boolean) : [],
             prices: sanitizePrices(parsed.prices),
-            signals: sanitizeSignals(parsed.signals),
+            signals,
+            recommendations: recs,
             signalsUpdatedAt: typeof parsed.signalsUpdatedAt === "string" ? parsed.signalsUpdatedAt.slice(0, 30) : ""
           };
         } catch {
@@ -498,7 +533,7 @@
         }
 
         localStorage.setItem(RELAY_KEY, JSON.stringify({ url, token }));
-        setStatus("relay-status", "正在同步最新訊號與股價...");
+        setStatus("relay-status", "正在同步最新訊號、推薦股與股價...");
 
         try {
           const reqUrl = `${url}?token=${encodeURIComponent(token)}`;
@@ -513,15 +548,58 @@
           const newPrices = sanitizePrices(data.prices);
           state.prices = { ...state.prices, ...newPrices };
           state.signals = sanitizeSignals(data.signals);
+          const rawRecs = Array.isArray(data.recommendations) && data.recommendations.length > 0
+            ? data.recommendations
+            : data.signals;
+          state.recommendations = sanitizeRecommendations(rawRecs);
           state.signalsUpdatedAt = data.updatedAt
             ? new Date(data.updatedAt).toLocaleString("zh-Hant", { hour12: false }).slice(0, 16)
             : new Date().toLocaleString("zh-Hant", { hour12: false }).slice(0, 16);
           saveState(state);
           renderTrades();
-          setStatus("relay-status", `同步成功：${state.signals.length} 筆訊號、${Object.keys(newPrices).length} 檔現價。`);
+          setStatus("relay-status", `同步成功：${state.recommendations.length} 檔推薦、${state.signals.length} 筆訊號、${Object.keys(newPrices).length} 檔現價。`);
         } catch {
           setStatus("relay-status", "同步失敗，請確認網路與 Apps Script 部署權限為「所有人」。", true);
         }
+      }
+
+      function fillTradeFormFromItem(item) {
+        document.getElementById("tr-action").value = item.side === "sell" ? "limit_sell" : "limit_buy";
+        document.getElementById("tr-symbol").value = item.symbol;
+        document.getElementById("tr-price").value = item.price;
+        document.getElementById("tr-memo").value = item.reason || "";
+        updatePreview();
+        document.getElementById("tr-shares").focus();
+      }
+
+      function renderRecommendations() {
+        const hint = document.getElementById("rec-sync-hint");
+        const list = document.getElementById("rec-list");
+        list.replaceChildren();
+        const recs = state.recommendations || [];
+        hint.textContent = recs.length > 0 ? `${recs.length} 檔推薦` : "0 檔推薦";
+        if (recs.length === 0) {
+          list.appendChild(el("div", "empty", "目前沒有策略推薦股票（同步後會顯示於此）"));
+          return;
+        }
+        recs.forEach((r) => {
+          const item = el("div", "item");
+          const main = el("div", "item-main");
+          const title = el("div", "item-title");
+          title.appendChild(el("span", r.side === "sell" ? "tag tag-sell" : "tag tag-buy", r.side === "sell" ? "減碼/賣" : "推薦買"));
+          const scoreTxt = r.score !== null ? ` · 分數 ${r.score}` : "";
+          title.appendChild(document.createTextNode(`${r.symbol} @ ${r.price}${scoreTxt}`));
+          main.appendChild(title);
+          main.appendChild(el("div", "item-meta", `${r.date} · ${r.reason || "策略篩選"}`));
+
+          const fillBtn = el("button", "btn btn-secondary btn-sm", "帶入下單紀錄");
+          fillBtn.type = "button";
+          fillBtn.addEventListener("click", () => fillTradeFormFromItem(r));
+
+          item.appendChild(main);
+          item.appendChild(fillBtn);
+          list.appendChild(item);
+        });
       }
 
       function computePortfolio() {
@@ -587,6 +665,7 @@
       }
 
       function renderSignals() {
+        renderRecommendations();
         const hint = document.getElementById("signal-sync-hint");
         hint.textContent = state.signalsUpdatedAt ? `更新 ${state.signalsUpdatedAt}` : "尚未同步";
         const list = document.getElementById("signal-list");
@@ -606,14 +685,7 @@
 
           const fillBtn = el("button", "btn btn-secondary btn-sm", "帶入下單紀錄");
           fillBtn.type = "button";
-          fillBtn.addEventListener("click", () => {
-            document.getElementById("tr-action").value = s.side === "buy" ? "limit_buy" : "limit_sell";
-            document.getElementById("tr-symbol").value = s.symbol;
-            document.getElementById("tr-price").value = s.price;
-            document.getElementById("tr-memo").value = s.reason;
-            updatePreview();
-            document.getElementById("tr-shares").focus();
-          });
+          fillBtn.addEventListener("click", () => fillTradeFormFromItem(s));
 
           item.appendChild(main);
           item.appendChild(fillBtn);
@@ -844,10 +916,15 @@
               setStatus("backup-status", "JSON 格式不符，已中止匯入。", true);
               return;
             }
+            const signals = sanitizeSignals(parsed.signals);
+            const recs = Array.isArray(parsed.recommendations) && parsed.recommendations.length > 0
+              ? sanitizeRecommendations(parsed.recommendations)
+              : sanitizeRecommendations(signals);
             state = {
               version: 2, trades, notes,
               prices: sanitizePrices(parsed.prices),
-              signals: sanitizeSignals(parsed.signals),
+              signals,
+              recommendations: recs,
               signalsUpdatedAt: typeof parsed.signalsUpdatedAt === "string" ? parsed.signalsUpdatedAt : ""
             };
             saveState(state);
