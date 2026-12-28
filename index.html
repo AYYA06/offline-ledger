@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <!-- 嚴格 CSP：禁止任何外部連線與非預期腳本執行 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none';" />
+  
+  <!-- iOS 加入主畫面 (Web App) 設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="離線帳本" />
+  <meta name="theme-color" content="#0d1117" />
+  
+  <title>離線帳本與筆記</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card: #161b22;
+      --card-2: #21262d;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --red: #f85149;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 84px);
+      line-height: 1.5;
+    }
+
+    header {
+      padding: 16px 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .badge-safe {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(63, 185, 80, 0.15);
+      color: var(--green);
+      border: 1px solid rgba(63, 185, 80, 0.3);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .summary-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 10px;
+      text-align: center;
+    }
+
+    .summary-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .summary-val {
+      font-size: 15px;
+      font-weight: 700;
+      word-break: break-all;
+    }
+
+    .val-in { color: var(--green); }
+    .val-out { color: var(--red); }
+    .val-net { color: var(--accent); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input, select, textarea, button {
+      font-family: inherit;
+      font-size: 15px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      outline: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 76px;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent);
+      color: #0d1117;
+      margin-top: 8px;
+    }
+
+    .btn-secondary {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-danger {
+      background: rgba(248, 81, 73, 0.15);
+      color: var(--red);
+      border: 1px solid rgba(248, 81, 73, 0.3);
+    }
+
+    .btn-sm {
+      width: auto;
+      padding: 5px 10px;
+      font-size: 12px;
+      margin-top: 0;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .item-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .item-title {
+      font-size: 14px;
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    .item-meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+
+    .item-note-body {
+      font-size: 13px;
+      color: var(--text);
+      margin-top: 6px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .item-right {
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+
+    .item-amount {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 18px 0;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .tab-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(22, 27, 34, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 8px 12px calc(env(safe-area-inset-bottom) + 8px);
+      gap: 8px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 4px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--card-2);
+      color: var(--accent);
+    }
+
+    .status-msg {
+      font-size: 12px;
+      margin-top: 8px;
+      color: var(--green);
+      min-height: 18px;
+    }
+
+    .status-msg.err { color: var(--red); }
+
+    .hidden-input { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>離線帳本與筆記</h1>
+    <span class="badge-safe">純本機離線</span>
+  </header>
+
+  <!-- 記帳分頁 -->
+  <section id="tab-ledger" class="tab-panel active">
+    <div class="summary-grid">
+      <div class="summary-card">
+        <div class="summary-label">總收入</div>
+        <div class="summary-val val-in" id="sum-income">$0</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-label">總支出</div>
+        <div class="summary-val val-out" id="sum-expense">$0</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-label">結餘</div>
+        <div class="summary-val val-net" id="sum-net">$0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>新增收支</h2>
+      <form id="ledger-form">
+        <div class="form-row">
+          <div>
+            <label for="tx-type">類型</label>
+            <select id="tx-type" required>
+              <option value="expense">支出</option>
+              <option value="income">收入</option>
+            </select>
+          </div>
+          <div>
+            <label for="tx-date">日期</label>
+            <input id="tx-date" type="date" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div>
+            <label for="tx-category">分類</label>
+            <input id="tx-category" type="text" maxlength="20" placeholder="例如：餐飲、交通" required />
+          </div>
+          <div>
+            <label for="tx-amount">金額</label>
+            <input id="tx-amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0" required />
+          </div>
+        </div>
+        <div>
+          <label for="tx-memo">備註（選填）</label>
+          <input id="tx-memo" type="text" maxlength="100" placeholder="簡短說明" />
+        </div>
+        <button class="btn" type="submit">加入紀錄</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>紀錄明細</h2>
+      <div id="ledger-list" class="list"></div>
+    </div>
+  </section>
+
+  <!-- 筆記分頁 -->
+  <section id="tab-notes" class="tab-panel">
+    <div class="card">
+      <h2>新增筆記</h2>
+      <form id="note-form">
+        <div style="margin-bottom:10px;">
+          <label for="note-title">標題</label>
+          <input id="note-title" type="text" maxlength="60" placeholder="例如：待辦事項、備忘" required />
+        </div>
+        <div>
+          <label for="note-content">內容</label>
+          <textarea id="note-content" maxlength="2000" placeholder="輸入純文字內容（不執行任何 HTML/腳本）" required></textarea>
+        </div>
+        <button class="btn" type="submit">儲存筆記</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>我的筆記</h2>
+      <div id="note-list" class="list"></div>
+    </div>
+  </section>
+
+  <!-- 備份與資安分頁 -->
+  <section id="tab-backup" class="tab-panel">
+    <div class="card">
+      <h2>JSON 匯出與匯入</h2>
+      <p style="font-size:13px; color:var(--muted); margin-top:0;">
+        資料僅存於此裝置的 Safari 本機儲存空間。定期匯出 JSON 並自行壓縮加密保存，避免清除瀏覽紀錄時遺失。
+      </p>
+      <button class="btn" id="btn-export" type="button">匯出 JSON 備份檔</button>
+      <button class="btn btn-secondary" id="btn-import-trigger" type="button">從 JSON 檔案匯入</button>
+      <input id="import-file" class="hidden-input" type="file" accept=".json,application/json" />
+      <div id="backup-status" class="status-msg"></div>
+    </div>
+
+    <div class="card">
+      <h2>清除資料</h2>
+      <button class="btn btn-danger" id="btn-clear-all" type="button">清空所有本機資料</button>
+    </div>
+  </section>
+
+  <nav class="tab-bar">
+    <button class="tab-btn active" data-tab="ledger" type="button">記帳</button>
+    <button class="tab-btn" data-tab="notes" type="button">筆記</button>
+    <button class="tab-btn" data-tab="backup" type="button">備份</button>
+  </nav>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "secure_offline_app_v1";
+      const MAX_IMPORT_BYTES = 2 * 1024 * 1024; // 限制 2MB，避免惡意超大檔卡死瀏覽器
+
+      // 初始化狀態
+      function emptyState() {
+        return { version: 1, transactions: [], notes: [] };
+      }
+
+      // 驗證與清理單筆交易（防止惡意 JSON 匯入）
+      function sanitizeTx(raw) {
+        if (!raw || typeof raw !== "object") return null;
+        const type = raw.type === "income" ? "income" : (raw.type === "expense" ? "expense" : null);
+        const amount = Number(raw.amount);
+        const date = typeof raw.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : null;
+        const category = typeof raw.category === "string" ? raw.category.trim().slice(0, 20) : "";
+        const memo = typeof raw.memo === "string" ? raw.memo.trim().slice(0, 100) : "";
+        const id = typeof raw.id === "string" && raw.id.length <= 40 ? raw.id : cryptoId();
+        if (!type || !Number.isFinite(amount) || amount <= 0 || !date || !category) return null;
+        return { id, type, amount: Math.round(amount * 100) / 100, date, category, memo };
+      }
+
+      // 驗證與清理單筆筆記
+      function sanitizeNote(raw) {
+        if (!raw || typeof raw !== "object") return null;
+        const title = typeof raw.title === "string" ? raw.title.trim().slice(0, 60) : "";
+        const content = typeof raw.content === "string" ? raw.content.slice(0, 2000) : "";
+        const createdAt = typeof raw.createdAt === "string" ? raw.createdAt.slice(0, 25) : new Date().toISOString().slice(0, 16).replace("T", " ");
+        const id = typeof raw.id === "string" && raw.id.length <= 40 ? raw.id : cryptoId();
+        if (!title || !content.trim()) return null;
+        return { id, title, content, createdAt };
+      }
+
+      function cryptoId() {
+        if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+        return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return emptyState();
+          const parsed = JSON.parse(raw);
+          const transactions = Array.isArray(parsed.transactions) ? parsed.transactions.map(sanitizeTx).filter(Boolean) : [];
+          const notes = Array.isArray(parsed.notes) ? parsed.notes.map(sanitizeNote).filter(Boolean) : [];
+          return { version: 1, transactions, notes };
+        } catch {
+          return emptyState();
+        }
+      }
+
+      function saveState(nextState) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+      }
+
+      let state = loadState();
+
+      // DOM 工具：一律以 textContent 安全渲染文字，絕不使用 innerHTML
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      function formatMoney(num) {
+        return "$" + Number(num || 0).toLocaleString("zh-Hant", { maximumFractionDigits: 2 });
+      }
+
+      function renderLedger() {
+        let income = 0;
+        let expense = 0;
+        state.transactions.forEach((tx) => {
+          if (tx.type === "income") income += tx.amount;
+          else expense += tx.amount;
+        });
+
+        document.getElementById("sum-income").textContent = formatMoney(income);
+        document.getElementById("sum-expense").textContent = formatMoney(expense);
+        document.getElementById("sum-net").textContent = formatMoney(income - expense);
+
+        const list = document.getElementById("ledger-list");
+        list.replaceChildren();
+
+        if (state.transactions.length === 0) {
+          list.appendChild(el("div", "empty", "目前還沒有任何記帳紀錄"));
+          return;
+        }
+
+        const sorted = [...state.transactions].sort((a, b) => b.date.localeCompare(a.date));
+        sorted.forEach((tx) => {
+          const item = el("div", "item");
+          const main = el("div", "item-main");
+          main.appendChild(el("div", "item-title", tx.category));
+          const metaText = tx.memo ? `${tx.date} · ${tx.memo}` : tx.date;
+          main.appendChild(el("div", "item-meta", metaText));
+
+          const right = el("div", "item-right");
+          const sign = tx.type === "income" ? "+" : "-";
+          const amtClass = tx.type === "income" ? "item-amount val-in" : "item-amount val-out";
+          right.appendChild(el("div", amtClass, `${sign}${formatMoney(tx.amount)}`));
+
+          const delBtn = el("button", "btn btn-danger btn-sm", "刪除");
+          delBtn.type = "button";
+          delBtn.addEventListener("click", () => {
+            state.transactions = state.transactions.filter((t) => t.id !== tx.id);
+            saveState(state);
+            renderLedger();
+          });
+          right.appendChild(delBtn);
+
+          item.appendChild(main);
+          item.appendChild(right);
+          list.appendChild(item);
+        });
+      }
+
+      function renderNotes() {
+        const list = document.getElementById("note-list");
+        list.replaceChildren();
+
+        if (state.notes.length === 0) {
+          list.appendChild(el("div", "empty", "目前還沒有任何筆記"));
+          return;
+        }
+
+        state.notes.forEach((note) => {
+          const item = el("div", "item");
+          const main = el("div", "item-main");
+          main.appendChild(el("div", "item-title", note.title));
+          main.appendChild(el("div", "item-meta", note.createdAt));
+          main.appendChild(el("div", "item-note-body", note.content));
+
+          const delBtn = el("button", "btn btn-danger btn-sm", "刪除");
+          delBtn.type = "button";
+          delBtn.addEventListener("click", () => {
+            state.notes = state.notes.filter((n) => n.id !== note.id);
+            saveState(state);
+            renderNotes();
+          });
+
+          item.appendChild(main);
+          item.appendChild(delBtn);
+          list.appendChild(item);
+        });
+      }
+
+      function setBackupStatus(msg, isError = false) {
+        const box = document.getElementById("backup-status");
+        box.textContent = msg;
+        box.className = isError ? "status-msg err" : "status-msg";
+      }
+
+      // 預設填入今天日期
+      document.getElementById("tx-date").value = new Date().toISOString().slice(0, 10);
+
+      // 新增記帳
+      document.getElementById("ledger-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const tx = sanitizeTx({
+          id: cryptoId(),
+          type: document.getElementById("tx-type").value,
+          date: document.getElementById("tx-date").value,
+          category: document.getElementById("tx-category").value,
+          amount: document.getElementById("tx-amount").value,
+          memo: document.getElementById("tx-memo").value
+        });
+        if (!tx) return;
+        state.transactions.unshift(tx);
+        saveState(state);
+        renderLedger();
+        document.getElementById("tx-amount").value = "";
+        document.getElementById("tx-memo").value = "";
+      });
+
+      // 新增筆記
+      document.getElementById("note-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const note = sanitizeNote({
+          id: cryptoId(),
+          title: document.getElementById("note-title").value,
+          content: document.getElementById("note-content").value,
+          createdAt: new Date().toLocaleString("zh-Hant", { hour12: false }).slice(0, 16)
+        });
+        if (!note) return;
+        state.notes.unshift(note);
+        saveState(state);
+        renderNotes();
+        document.getElementById("note-title").value = "";
+        document.getElementById("note-content").value = "";
+      });
+
+      // 匯出 JSON
+      document.getElementById("btn-export").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `offline-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        setBackupStatus("已產生並下載 JSON 備份檔。");
+      });
+
+      // 匯入 JSON
+      const fileInput = document.getElementById("import-file");
+      document.getElementById("btn-import-trigger").addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        if (file.size > MAX_IMPORT_BYTES) {
+          setBackupStatus("檔案過大（上限 2MB），已拒絕匯入。", true);
+          fileInput.value = "";
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            const transactions = Array.isArray(parsed.transactions) ? parsed.transactions.map(sanitizeTx).filter(Boolean) : null;
+            const notes = Array.isArray(parsed.notes) ? parsed.notes.map(sanitizeNote).filter(Boolean) : null;
+            if (!transactions || !notes) {
+              setBackupStatus("JSON 格式不符，已中止匯入。", true);
+              return;
+            }
+            state = { version: 1, transactions, notes };
+            saveState(state);
+            renderLedger();
+            renderNotes();
+            setBackupStatus(`匯入成功：${transactions.length} 筆記帳、${notes.length} 筆筆記。`);
+          } catch {
+            setBackupStatus("無法解析 JSON 檔案，請確認檔案是否毀損。", true);
+          } finally {
+            fileInput.value = "";
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // 清空資料
+      document.getElementById("btn-clear-all").addEventListener("click", () => {
+        if (!confirm("確定要清空所有本機記帳與筆記資料嗎？此動作無法復原。")) return;
+        state = emptyState();
+        saveState(state);
+        renderLedger();
+        renderNotes();
+        setBackupStatus("已清空所有本機資料。");
+      });
+
+      // 分頁切換
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = btn.getAttribute("data-tab");
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById(`tab-${target}`).classList.add("active");
+        });
+      });
+
+      renderLedger();
+      renderNotes();
+    })();
+  </script>
+</body>
+</html>
