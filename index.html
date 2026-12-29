@@ -503,6 +503,7 @@
       const relayCfg = loadRelayCfg();
       document.getElementById("relay-url").value = relayCfg.url || "";
       document.getElementById("relay-token").value = relayCfg.token || "";
+      document.getElementById("tr-date").value = new Date().toISOString().slice(0, 10);
 
       function el(tag, className, text) {
         const node = document.createElement(tag);
@@ -569,6 +570,7 @@
         document.getElementById("tr-price").value = item.price;
         document.getElementById("tr-memo").value = item.reason || "";
         updatePreview();
+        document.querySelector('[data-tab="trades"]').click();
         document.getElementById("tr-shares").focus();
       }
 
@@ -728,63 +730,55 @@
         const holdList = document.getElementById("holdings-list");
         holdList.replaceChildren();
         if (pf.holdings.length === 0) {
-          holdList.appendChild(el("div", "empty", "目前沒有未平倉持股"));
+          holdList.appendChild(el("div", "empty", "目前沒有持股部位"));
         } else {
           pf.holdings.forEach((h) => {
             const item = el("div", h.belowStop ? "item item-alert" : "item");
             const main = el("div", "item-main");
-            const title = el("div", "item-title");
-            title.appendChild(document.createTextNode(`${h.symbol} · ${h.shares.toLocaleString()}股`));
-            if (h.belowStop) title.appendChild(el("span", "tag tag-alert", "觸及停損"));
+            const title = el("div", "item-title", `${h.symbol} · ${h.shares.toLocaleString("zh-Hant")} 股`);
+            if (h.belowStop) title.appendChild(el("span", "tag tag-alert", "跌破停損"));
             main.appendChild(title);
-            const parts = [`均價 ${h.avgCost.toFixed(2)}`];
-            if (h.lastPrice !== null) parts.push(`現價 ${h.lastPrice}`);
-            if (h.stopPrice !== null) parts.push(`停損 ${h.stopPrice}`);
-            main.appendChild(el("div", "item-meta", parts.join(" · ")));
+            const stopTxt = h.stopPrice ? ` · 停損 ${h.stopPrice}` : "";
+            const pxTxt = h.lastPrice !== null ? `現價 ${h.lastPrice}` : "無現價";
+            main.appendChild(el("div", "item-meta", `均價 ${h.avgCost.toFixed(2)} · ${pxTxt}${stopTxt}`));
+            item.appendChild(main);
 
             const right = el("div", "item-right");
-            if (h.marketValue !== null) {
-              right.appendChild(el("div", "item-amount val-net", `市值 ${money(h.marketValue)}`));
-              const pnlCls = h.floatingPnl >= 0 ? "item-meta val-sell" : "item-meta val-buy";
-              const pctStr = h.floatingPct !== null ? ` (${h.floatingPct >= 0 ? "+" : ""}${h.floatingPct.toFixed(2)}%)` : "";
-              right.appendChild(el("div", pnlCls, `浮動 ${signedMoney(h.floatingPnl)}${pctStr}`));
-            } else {
-              right.appendChild(el("div", "item-amount val-limit", "無現價"));
-              right.appendChild(el("div", "item-meta", `成本 ${money(h.costBasis)}`));
+            right.appendChild(el("div", "item-amount", h.marketValue !== null ? money(h.marketValue) : money(h.costBasis)));
+            if (h.floatingPnl !== null) {
+              right.appendChild(el("div", "item-meta " + (h.floatingPnl >= 0 ? "val-sell" : "val-buy"), `${signedMoney(h.floatingPnl)} (${h.floatingPct.toFixed(2)}%)`));
             }
-            item.appendChild(main);
             item.appendChild(right);
             holdList.appendChild(item);
           });
         }
 
-        const list = document.getElementById("trade-list");
-        list.replaceChildren();
+        const tradeList = document.getElementById("trade-list");
+        tradeList.replaceChildren();
         if (state.trades.length === 0) {
-          list.appendChild(el("div", "empty", "目前還沒有台股紀錄"));
+          tradeList.appendChild(el("div", "empty", "尚無交易或限價紀錄"));
           return;
         }
-        const labelMap = {
-          buy: ["買入", "tag-buy"], sell: ["賣出", "tag-sell"],
-          limit_buy: ["限價買", "tag-limit"], limit_sell: ["限價賣", "tag-limit"]
+        const actionMeta = {
+          buy: ["買入", "tag-buy"],
+          sell: ["賣出", "tag-sell"],
+          limit_buy: ["掛買", "tag-limit"],
+          limit_sell: ["掛賣", "tag-limit"]
         };
-        [...state.trades].sort((a, b) => b.date.localeCompare(a.date)).forEach((t) => {
+        [...state.trades].reverse().forEach((t) => {
+          const [label, cls] = actionMeta[t.action] || ["紀錄", "tag-limit"];
           const c = calcTrade(t.action, t.assetType, t.price, t.shares, t.discount);
           const item = el("div", "item");
           const main = el("div", "item-main");
-          const titleLine = el("div", "item-title");
-          const [tagText, tagCls] = labelMap[t.action];
-          titleLine.appendChild(el("span", `tag ${tagCls}`, tagText));
-          titleLine.appendChild(document.createTextNode(`${t.symbol} · ${t.shares.toLocaleString()}股 @ ${t.price}`));
-          main.appendChild(titleLine);
-          const metaParts = [t.date, `費${c.fee}/稅${c.tax}`];
-          if (t.stopPrice) metaParts.push(`停損 ${t.stopPrice}`);
-          if (t.memo) metaParts.push(t.memo);
-          main.appendChild(el("div", "item-meta", metaParts.join(" · ")));
+          const title = el("div", "item-title");
+          title.appendChild(el("span", `tag ${cls}`, label));
+          title.appendChild(document.createTextNode(`${t.symbol} @ ${t.price} × ${t.shares}`));
+          main.appendChild(title);
+          main.appendChild(el("div", "item-meta", `${t.date}${t.memo ? " · " + t.memo : ""}`));
+          item.appendChild(main);
 
           const right = el("div", "item-right");
-          const amtCls = t.action.includes("sell") ? "item-amount val-sell" : (t.action.includes("limit") ? "item-amount val-limit" : "item-amount val-buy");
-          right.appendChild(el("div", amtCls, money(c.net)));
+          right.appendChild(el("div", "item-amount", money(c.net)));
           const delBtn = el("button", "btn btn-danger btn-sm", "刪除");
           delBtn.type = "button";
           delBtn.addEventListener("click", () => {
@@ -793,9 +787,8 @@
             renderTrades();
           });
           right.appendChild(delBtn);
-          item.appendChild(main);
           item.appendChild(right);
-          list.appendChild(item);
+          tradeList.appendChild(item);
         });
       }
 
@@ -803,15 +796,16 @@
         const list = document.getElementById("note-list");
         list.replaceChildren();
         if (state.notes.length === 0) {
-          list.appendChild(el("div", "empty", "目前還沒有筆記"));
+          list.appendChild(el("div", "empty", "尚無筆記"));
           return;
         }
-        state.notes.forEach((n) => {
+        [...state.notes].reverse().forEach((n) => {
           const item = el("div", "item");
           const main = el("div", "item-main");
           main.appendChild(el("div", "item-title", n.title));
           main.appendChild(el("div", "item-meta", n.createdAt));
           main.appendChild(el("div", "item-note-body", n.content));
+          item.appendChild(main);
           const delBtn = el("button", "btn btn-danger btn-sm", "刪除");
           delBtn.type = "button";
           delBtn.addEventListener("click", () => {
@@ -819,33 +813,27 @@
             saveState(state);
             renderNotes();
           });
-          item.appendChild(main);
           item.appendChild(delBtn);
           list.appendChild(item);
         });
       }
 
-      document.getElementById("tr-date").value = new Date().toISOString().slice(0, 10);
-      ["tr-action", "tr-asset", "tr-price", "tr-shares", "tr-discount"].forEach((id) => {
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const tab = btn.dataset.tab;
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+          document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tab}`));
+        });
+      });
+
+      ["tr-price", "tr-shares", "tr-action", "tr-asset", "tr-discount"].forEach((id) => {
         document.getElementById(id).addEventListener("input", updatePreview);
         document.getElementById(id).addEventListener("change", updatePreview);
       });
 
-      document.getElementById("btn-save-relay").addEventListener("click", syncFromRelay);
-      document.getElementById("btn-quick-sync").addEventListener("click", () => {
-        const cfg = loadRelayCfg();
-        if (!cfg.url || !cfg.token) {
-          document.querySelector('[data-tab="backup"]').click();
-          setStatus("relay-status", "請先輸入中繼網址與 Token。", true);
-          return;
-        }
-        syncFromRelay();
-      });
-
       document.getElementById("trade-form").addEventListener("submit", (e) => {
         e.preventDefault();
-        const t = sanitizeTrade({
-          id: cryptoId(),
+        const trade = sanitizeTrade({
           action: document.getElementById("tr-action").value,
           date: document.getElementById("tr-date").value,
           symbol: document.getElementById("tr-symbol").value,
@@ -856,111 +844,88 @@
           stopPrice: document.getElementById("tr-stop").value,
           memo: document.getElementById("tr-memo").value
         });
-        if (!t) return;
-        state.trades.unshift(t);
+        if (!trade) return;
+        state.trades.push(trade);
         saveState(state);
         renderTrades();
-        document.getElementById("tr-price").value = "";
-        document.getElementById("tr-shares").value = "";
-        document.getElementById("tr-stop").value = "";
-        document.getElementById("tr-memo").value = "";
+        e.target.reset();
+        document.getElementById("tr-date").value = new Date().toISOString().slice(0, 10);
+        document.getElementById("tr-discount").value = "6";
         updatePreview();
       });
 
       document.getElementById("note-form").addEventListener("submit", (e) => {
         e.preventDefault();
-        const n = sanitizeNote({
-          id: cryptoId(),
+        const note = sanitizeNote({
           title: document.getElementById("note-title").value,
-          content: document.getElementById("note-content").value,
-          createdAt: new Date().toLocaleString("zh-Hant", { hour12: false }).slice(0, 16)
+          content: document.getElementById("note-content").value
         });
-        if (!n) return;
-        state.notes.unshift(n);
+        if (!note) return;
+        state.notes.push(note);
         saveState(state);
         renderNotes();
-        document.getElementById("note-title").value = "";
-        document.getElementById("note-content").value = "";
+        e.target.reset();
+      });
+
+      document.getElementById("btn-save-relay").addEventListener("click", syncFromRelay);
+      document.getElementById("btn-quick-sync").addEventListener("click", () => {
+        document.querySelector('[data-tab="backup"]').click();
+        syncFromRelay();
       });
 
       document.getElementById("btn-export").addEventListener("click", () => {
         const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
-        a.href = url;
-        a.download = `tw-stock-backup-${new Date().toISOString().slice(0, 10)}.json`;
-        document.body.appendChild(a);
+        a.href = URL.createObjectURL(blob);
+        a.download = `tw-ledger-backup-${new Date().toISOString().slice(0, 10)}.json`;
         a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-        setStatus("backup-status", "已匯出 JSON 備份檔（不含中繼密鑰）。");
+        URL.revokeObjectURL(a.href);
+        setStatus("backup-status", "已匯出備份檔（不含網址與 Token）。");
       });
 
-      const fileInput = document.getElementById("import-file");
-      document.getElementById("btn-import-trigger").addEventListener("click", () => fileInput.click());
-      fileInput.addEventListener("change", (e) => {
+      document.getElementById("btn-import-trigger").addEventListener("click", () => {
+        document.getElementById("import-file").click();
+      });
+
+      document.getElementById("import-file").addEventListener("change", async (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         if (file.size > MAX_IMPORT_BYTES) {
-          setStatus("backup-status", "檔案超過 2MB，已拒絕匯入。", true);
-          fileInput.value = "";
+          setStatus("backup-status", "檔案超過 2MB 上限。", true);
           return;
         }
-        const reader = new FileReader();
-        reader.onload = () => {
-          try {
-            const parsed = JSON.parse(String(reader.result));
-            const trades = Array.isArray(parsed.trades) ? parsed.trades.map(sanitizeTrade).filter(Boolean) : null;
-            const notes = Array.isArray(parsed.notes) ? parsed.notes.map(sanitizeNote).filter(Boolean) : null;
-            if (!trades || !notes) {
-              setStatus("backup-status", "JSON 格式不符，已中止匯入。", true);
-              return;
-            }
-            const signals = sanitizeSignals(parsed.signals);
-            const recs = Array.isArray(parsed.recommendations) && parsed.recommendations.length > 0
-              ? sanitizeRecommendations(parsed.recommendations)
-              : sanitizeRecommendations(signals);
-            state = {
-              version: 2, trades, notes,
-              prices: sanitizePrices(parsed.prices),
-              signals,
-              recommendations: recs,
-              signalsUpdatedAt: typeof parsed.signalsUpdatedAt === "string" ? parsed.signalsUpdatedAt : ""
-            };
-            saveState(state);
-            renderTrades();
-            renderNotes();
-            setStatus("backup-status", `匯入成功：${trades.length} 筆交易、${notes.length} 筆筆記。`);
-          } catch {
-            setStatus("backup-status", "無法解析 JSON 檔案。", true);
-          } finally {
-            fileInput.value = "";
-          }
-        };
-        reader.readAsText(file);
+        try {
+          const parsed = JSON.parse(await file.text());
+          state = {
+            version: 2,
+            trades: Array.isArray(parsed.trades) ? parsed.trades.map(sanitizeTrade).filter(Boolean) : [],
+            notes: Array.isArray(parsed.notes) ? parsed.notes.map(sanitizeNote).filter(Boolean) : [],
+            prices: sanitizePrices(parsed.prices),
+            signals: sanitizeSignals(parsed.signals),
+            recommendations: sanitizeRecommendations(parsed.recommendations),
+            signalsUpdatedAt: typeof parsed.signalsUpdatedAt === "string" ? parsed.signalsUpdatedAt.slice(0, 30) : ""
+          };
+          saveState(state);
+          renderTrades();
+          renderNotes();
+          setStatus("backup-status", "匯入完成。");
+        } catch {
+          setStatus("backup-status", "JSON 格式無效。", true);
+        }
+        e.target.value = "";
       });
 
       document.getElementById("btn-clear-all").addEventListener("click", () => {
-        if (!confirm("確定要清空所有本機交易、筆記與股價資料嗎？")) return;
         state = emptyState();
         saveState(state);
         renderTrades();
         renderNotes();
-        setStatus("backup-status", "已清空所有本機資料。");
-      });
-
-      document.querySelectorAll(".tab-btn").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const target = btn.getAttribute("data-tab");
-          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-          document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-          btn.classList.add("active");
-          document.getElementById(`tab-${target}`).classList.add("active");
-        });
+        setStatus("backup-status", "已清空本機帳本資料。");
       });
 
       renderTrades();
       renderNotes();
+      updatePreview();
     })();
   </script>
 </body>
